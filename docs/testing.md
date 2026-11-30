@@ -1,6 +1,6 @@
 ---
 title: Testing
-weight: 5
+weight: 6
 ---
 
 Run these checks from the package directory:
@@ -21,9 +21,9 @@ README.md and all Markdown pages in docs/ participate in rustdoc tests. Setup li
 Check the minimum supported Rust version:
 
 ```sh
-rustup toolchain install 1.89.0 --profile minimal
-cargo +1.89.0 test --locked --all-targets --all-features
-cargo +1.89.0 test --locked --doc --all-features
+rustup toolchain install 1.99.0 --profile minimal
+cargo +1.99.0 test --locked --all-targets --all-features
+cargo +1.99.0 test --locked --doc --all-features
 ```
 
 Check security advisories:
@@ -34,3 +34,5 @@ cargo audit
 ```
 
 CI runs stable checks on Linux, macOS and Windows, and the MSRV and audit checks on Linux. An audit requires access to the RustSec advisory database.
+
+Rendering tests parse XML with an independent parser and JSON with `serde_json`, checking IDs, offsets, full HTML, escaped attributes, enclosure metadata and ordering. HTTP tests build the real framework application, bind an ephemeral loopback socket, and request all three blog routes plus RSS and JSON. Additional requests check fresh loaders, error propagation, HEAD, 404 and unsupported methods. Tests use synthetic posts and never access production or a database.

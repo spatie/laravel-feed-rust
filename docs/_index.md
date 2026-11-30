@@ -1,6 +1,6 @@
 ---
 title: v1
-slogan: {{description_quoted}}
-githubUrl: https://github.com/{{owner}}/{{repository}}
+slogan: "Generate Atom, RSS and JSON feeds"
+githubUrl: https://github.com/spatie/laravel-feed-rust
 branch: main
 ---

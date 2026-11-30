@@ -3,11 +3,8 @@ title: Introduction
 weight: 1
 ---
 
-{{description}}
+Generate Atom, RSS and JSON feeds from typed entries. Render a string for storage or return a framework HTTP response. Register an async loader to fetch fresh entries for each request.
 
-```rust
-# use {{crate_import}}::greet;
-assert_eq!(greet("Spatie"), "Hello, Spatie!");
-```
+The application selects entries, prepares HTML and chooses their order. The package handles serialization, URL resolution, timestamps and response content types. It never strips markup, adds tracking parameters, sanitizes HTML or caches entries.
 
-Continue with [installation](installation-and-setup.md) and [usage](usage.md).
+Continue with [installation](installation-and-setup.md), [usage](usage.md) and [HTTP integration](http.md).
