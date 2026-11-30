@@ -12,7 +12,7 @@ Including:
 - Custom framework views and response/discovery media types per feed.
 - Discovery links for several feeds and optional XML stylesheets.
 
-This package is private and has `publish = false`. Do not publish it or disclose its framework integration without approval.
+This package is not published to crates.io and has `publish = false`. Install it from Git.
 
 ## Support us
 
@@ -22,11 +22,11 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99 or newer and `laravel-rust =0.1.0`. Use a path dependency from a neighboring application:
+Requires Rust 1.99 or newer and `laravel-rust =0.1.0`. Add the Git dependency:
 
 ```toml
 [dependencies]
-spatie-laravel-feed = { path = "../laravel-feed-rust" }
+spatie-laravel-feed = { git = "https://github.com/spatie/laravel-feed-rust" }
 ```
 
 ## Usage
