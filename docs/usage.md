@@ -12,7 +12,7 @@ Supply a stable ID, title, timestamp, canonical link, full HTML and author name.
 use spatie_feed::{Enclosure, Feed, FeedItem, Format};
 
 let mut item = FeedItem::new(
-    42, "A conversation", "2026-11-30T09:00:00+01:00".parse()?,
+    42, "A conversation", "2026-11-30T09:00:00+01:00[Europe/Brussels]".parse()?,
     "/42-a-conversation", "<p>Listen & enjoy.</p>", "Freek",
 ).author_email("freek@spatie.be");
 item.categories = vec!["Rust".into(), "Podcasts".into()];
@@ -49,13 +49,15 @@ For an application under a URL prefix, set `feed.home_page_url = "https://exampl
 
 Entries retain the exact order, count and duplicates supplied by the caller. The feed update timestamp is the maximum entry timestamp by instant, without reordering entries. Timestamps use whole-second RFC 3339 with the supplied UTC offset, or RFC 2822 for RSS. Choose the publication date when that is the entry's feed timestamp. The package does not infer dates from content changes.
 
+Entry timestamps use `laravel::time::ZonedDateTime`, the framework's native date type. String inputs need a zone annotation such as `[Europe/Brussels]`, `[UTC]` or `[+01:00]`. Only the offset is emitted in feeds; zone annotations are not part of RFC 3339 output.
+
 Empty feeds render with no update/publication element because no entry date exists. Consumers requiring Atom's mandatory feed-level `updated` should serve at least one entry. No clock-based timestamp is invented.
 
 ## Escaping and errors
 
 XML text and attribute values are escaped, including HTML and `]]>`. Parsing a summary restores the original HTML, including CR/LF, tabs and UTM query strings. XML 1.0 forbidden control characters cause `Error::InvalidXmlCharacter`; they are never silently deleted. JSON strings use JSON escaping, not HTML entities. Full HTML is not sanitized: applications must supply content safe for their audience.
 
-`render()` and `to_response()` return typed errors. A malformed URL produces `Error::Url`, and a non-HTTP(S) feed/home URL produces `Error::InvalidScheme`. Relative URLs follow standard URL joining, not string concatenation.
+`render()` and `to_response()` return typed errors. A malformed URL produces `Error::Url`, and a non-HTTP(S) feed/home URL produces `Error::InvalidScheme`. A date outside RSS's supported range produces `Error::Timestamp`. Relative URLs follow standard URL joining, not string concatenation.
 
 ## Discovery links
 

@@ -2,7 +2,6 @@
 
 use std::sync::{Arc, RwLock};
 
-use chrono::DateTime;
 use laravel::{Application, config::Env, testing::MakesHttpRequests};
 use roxmltree::Document;
 use spatie_feed::{Feed, FeedItem, Format, register_feed};
@@ -11,7 +10,7 @@ fn item(id: u64) -> FeedItem {
     FeedItem::new(
         id,
         format!("Post {id} & Rust"),
-        DateTime::parse_from_rfc3339("2026-11-30T12:01:02+01:00").unwrap(),
+        "2026-11-30T12:01:02+01:00[+01:00]".parse().unwrap(),
         format!("/{id}-post"),
         "<p>Full HTML & links</p><a href='https://example.com?utm_source=freek.dev&utm_medium=feed'>Read more</a>",
         "Freek Van der Herten",

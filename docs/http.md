@@ -14,7 +14,7 @@ use spatie_feed::{Feed, FeedItem, register_feed};
 
 async fn posts() -> laravel::Result<Vec<FeedItem>> {
     Ok(vec![FeedItem::new(
-        42, "A post", "2026-11-30T12:00:00+01:00".parse().map_err(|error| laravel::Error::new(500, error))?,
+        42, "A post", "2026-11-30T12:00:00+01:00[Europe/Brussels]".parse().map_err(|error| laravel::Error::new(500, error))?,
         "/42-a-post", "<p>The complete post.</p>", "Freek Van der Herten",
     ).author_email("freek@spatie.be")])
 }

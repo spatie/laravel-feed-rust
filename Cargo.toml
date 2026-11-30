@@ -14,7 +14,6 @@ categories = ["web-programming", "encoding"]
 include = ["/src/", "/tests/*.rs", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
 
 [dependencies]
-chrono = "0.4"
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false }
 serde_json = "1"
 thiserror = "2"

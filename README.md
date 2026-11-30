@@ -31,7 +31,7 @@ use spatie_feed::{Feed, FeedItem};
 let item = FeedItem::new(
     42,
     "A new post",
-    "2026-11-30T12:00:00+01:00".parse()?,
+    "2026-11-30T12:00:00+01:00[Europe/Brussels]".parse()?,
     "/42-a-new-post",
     "<p>The complete post, including its links.</p>",
     "Freek Van der Herten",

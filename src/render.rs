@@ -1,4 +1,4 @@
-use chrono::SecondsFormat;
+use laravel::time::fmt::rfc2822;
 use serde_json::{Value, json};
 
 use crate::{Error, Feed, FeedItem, Format};
@@ -30,7 +30,7 @@ fn element(output: &mut String, name: &str, value: &str) -> Result<(), Error> {
 }
 
 fn timestamp(item: &FeedItem) -> String {
-    item.updated.to_rfc3339_opts(SecondsFormat::Secs, false)
+    item.updated.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 pub(crate) fn render(feed: &Feed) -> Result<String, Error> {
@@ -56,7 +56,11 @@ fn atom(feed: &Feed) -> Result<String, Error> {
     if let Some(image) = &feed.image {
         element(&mut output, "logo", &feed.resolve(image)?)?;
     }
-    if let Some(latest) = feed.items.iter().max_by_key(|item| item.updated) {
+    if let Some(latest) = feed
+        .items
+        .iter()
+        .max_by_key(|item| item.updated.timestamp())
+    {
         element(&mut output, "updated", &timestamp(latest))?;
     }
     for item in &feed.items {
@@ -112,8 +116,16 @@ fn rss(feed: &Feed) -> Result<String, Error> {
         element(&mut output, "link", feed.url.as_str())?;
         output.push_str("</image>\n");
     }
-    if let Some(latest) = feed.items.iter().max_by_key(|item| item.updated) {
-        element(&mut output, "pubDate", &latest.updated.to_rfc2822())?;
+    if let Some(latest) = feed
+        .items
+        .iter()
+        .max_by_key(|item| item.updated.timestamp())
+    {
+        element(
+            &mut output,
+            "pubDate",
+            &rfc2822::to_string(&latest.updated)?,
+        )?;
     }
     for item in &feed.items {
         output.push_str("<item>\n");
@@ -129,7 +141,7 @@ fn rss(feed: &Feed) -> Result<String, Error> {
             None => item.author_name.clone(),
         };
         element(&mut output, "author", &author)?;
-        element(&mut output, "pubDate", &item.updated.to_rfc2822())?;
+        element(&mut output, "pubDate", &rfc2822::to_string(&item.updated)?)?;
         for category in &item.categories {
             element(&mut output, "category", category)?;
         }

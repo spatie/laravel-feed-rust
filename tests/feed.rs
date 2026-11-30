@@ -1,6 +1,5 @@
 //! Feed rendering contracts, inspected with independent XML and JSON parsers.
 
-use chrono::DateTime;
 use roxmltree::{Document, Node};
 use spatie_feed::{Enclosure, Error, Feed, FeedItem, Format};
 
@@ -10,7 +9,7 @@ fn item() -> FeedItem {
     let mut item = FeedItem::new(
         42,
         "Rust & <PHP> \"quoted\" ]]> Zoë",
-        DateTime::parse_from_rfc3339("2026-11-29T23:15:07+01:00").unwrap(),
+        "2026-11-29T23:15:07+01:00[+01:00]".parse().unwrap(),
         "/42-rust-and-php?x=1&y=2",
         HTML,
         "Freek Van der Herten",
@@ -105,10 +104,10 @@ fn atom_preserves_entry_identity_full_html_authors_and_timestamps() {
 fn latest_feed_timestamp_compares_instants_without_reordering_entries() {
     let mut first = item();
     first.id = "urn:post:first".into();
-    first.updated = DateTime::parse_from_rfc3339("2026-11-30T00:30:00+02:00").unwrap();
+    first.updated = "2026-11-30T00:30:00+02:00[+02:00]".parse().unwrap();
     let mut second = item();
     second.id = "urn:post:second".into();
-    second.updated = DateTime::parse_from_rfc3339("2026-11-29T23:00:00+00:00").unwrap();
+    second.updated = "2026-11-29T23:00:00+00:00[UTC]".parse().unwrap();
     let output = feed().items([first, second]).render().unwrap();
     let document = Document::parse(&output).unwrap();
     let root = document.root_element();

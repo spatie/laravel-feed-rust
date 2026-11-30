@@ -4,9 +4,9 @@ mod render;
 
 use std::future::Future;
 
-use chrono::{DateTime, FixedOffset};
 use laravel::http::Response;
 use laravel::routing::{Route, Router};
+use laravel::time::ZonedDateTime;
 use url::Url;
 
 /// A rendering or feed URL error. Invalid XML characters are rejected, never silently removed.
@@ -21,6 +21,9 @@ pub enum Error {
     /// XML 1.0 cannot represent this character.
     #[error("XML 1.0 cannot represent character U+{0:04X}")]
     InvalidXmlCharacter(u32),
+    /// A timestamp cannot be represented in the selected format.
+    #[error("invalid feed timestamp: {0}")]
+    Timestamp(#[from] laravel::time::Error),
 }
 
 /// Supported syndication formats.
@@ -73,7 +76,7 @@ pub struct FeedItem {
     /// Entry title as text.
     pub title: String,
     /// Entry timestamp, retaining its UTC offset and whole-second precision in output.
-    pub updated: DateTime<FixedOffset>,
+    pub updated: ZonedDateTime,
     /// Canonical entry URL, absolute or relative to the home page URL.
     pub link: String,
     /// Full rendered HTML. The renderer neither sanitizes nor rewrites links.
@@ -95,7 +98,7 @@ impl FeedItem {
     pub fn new(
         id: impl ToString,
         title: impl Into<String>,
-        updated: DateTime<FixedOffset>,
+        updated: ZonedDateTime,
         link: impl Into<String>,
         summary: impl Into<String>,
         author_name: impl Into<String>,
