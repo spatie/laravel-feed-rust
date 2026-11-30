@@ -74,7 +74,7 @@ fn app(items: Arc<RwLock<Vec<FeedItem>>>) -> Application {
                     "/feed-unavailable",
                     Feed::new("Unavailable", "https://freek.dev/feed-unavailable").unwrap(),
                     || async {
-                        Err(laravel::Error::new(
+                        Err::<Vec<FeedItem>, _>(laravel::Error::new(
                             503,
                             std::io::Error::other("database unavailable"),
                         ))
@@ -85,7 +85,7 @@ fn app(items: Arc<RwLock<Vec<FeedItem>>>) -> Application {
         .create()
 }
 
-#[tokio::test]
+#[laravel::test]
 async fn three_blog_feeds_serve_their_metadata_entries_and_full_html_over_http() {
     let app = app(Arc::new(RwLock::new(vec![item(3), item(2), item(1)])));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -224,7 +224,7 @@ async fn three_blog_feeds_serve_their_metadata_entries_and_full_html_over_http()
     server.await.unwrap();
 }
 
-#[tokio::test]
+#[laravel::test]
 async fn loaders_refresh_per_request_and_failures_do_not_become_successful_feeds() {
     let items = Arc::new(RwLock::new(vec![item(1)]));
     let app = app(Arc::clone(&items));

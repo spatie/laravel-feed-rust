@@ -29,8 +29,19 @@ fn element(output: &mut String, name: &str, value: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn timestamp(updated: &ZonedDateTime) -> String {
+pub(crate) fn timestamp(updated: &ZonedDateTime) -> String {
     updated.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+}
+
+fn declaration(feed: &Feed) -> Result<String, Error> {
+    let mut output = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    if let Some(stylesheet) = &feed.stylesheet {
+        output.push_str(&format!(
+            "<?xml-stylesheet href=\"{}\" type=\"text/xsl\"?>\n",
+            escape(&feed.resolve(stylesheet)?)?,
+        ));
+    }
+    Ok(output)
 }
 
 pub(crate) fn render(feed: &Feed) -> Result<String, Error> {
@@ -49,10 +60,11 @@ fn atom(feed: &Feed) -> Result<String, Error> {
         .map(|item| &item.updated)
         .or(feed.updated.as_ref())
         .ok_or(Error::MissingUpdated)?;
-    let mut output = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"{}\">\n",
+    let mut output = declaration(feed)?;
+    output.push_str(&format!(
+        "<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"{}\">\n",
         escape(&feed.language)?
-    );
+    ));
     element(&mut output, "id", feed.url.as_str())?;
     output.push_str(&format!(
         "<link href=\"{}\" rel=\"self\"/>\n",
@@ -99,9 +111,8 @@ fn atom(feed: &Feed) -> Result<String, Error> {
 }
 
 fn rss(feed: &Feed) -> Result<String, Error> {
-    let mut output = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\"><channel>\n",
-    );
+    let mut output = declaration(feed)?;
+    output.push_str("<rss version=\"2.0\" xmlns:atom=\"http://www.w3.org/2005/Atom\"><channel>\n");
     output.push_str(&format!(
         "<atom:link href=\"{}\" rel=\"self\" type=\"application/rss+xml\"/>\n",
         escape(feed.url.as_str())?

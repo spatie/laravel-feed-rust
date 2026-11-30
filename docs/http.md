@@ -3,7 +3,7 @@ title: HTTP integration
 weight: 5
 ---
 
-Register feeds on the framework's `Router`, in the application's existing web middleware group. The loader runs once per GET or HEAD request and can query a database or service asynchronously. It returns `laravel::Result<Vec<FeedItem>>`.
+Register feeds on the framework's `Router`, in the application's existing web middleware group. The loader runs once per GET or HEAD request and can query a database or service asynchronously. It returns `laravel::Result<Vec<T>>`, where `T` is a `FeedItem` or an application model implementing `Feedable`.
 
 This self-contained example creates an application and sends a request through its real router and middleware:
 
@@ -48,6 +48,10 @@ app.get("/feed").await
 ```
 
 Repeat registration for each feed using its own metadata, self URL and loader. A loader can capture a clonable repository or use the framework's current request context. Query errors retain their framework status; rendering errors become HTTP 500 responses, not empty successful feeds. The helper returns `&mut Route` for ordinary middleware configuration.
+
+Use the native `router.prefix("/syndication").group(|router| { ... })` to register several feeds below a shared prefix. Set each feed's absolute self URL to the full public URL, including that prefix. The package does not maintain a separate route registry.
+
+An error-only loader needs an explicit item type, such as `Err::<Vec<FeedItem>, _>(error)`, so Rust can infer which feedable type it returns.
 
 For handlers that need extractors, register a normal async handler on `router.get` and return `feed.items(entries).to_response().map_err(|error| laravel::Error::new(500, error))`. Do not create another router or convert a feed into a JSON response wrapper.
 

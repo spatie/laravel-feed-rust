@@ -9,7 +9,11 @@ This is a private, unpublished package. Add a local dependency:
 
 ```toml
 [dependencies]
-spatie-feed = { path = "../laravel-feed-rust" }
+spatie-laravel-feed = { path = "../laravel-feed-rust" }
 ```
 
 Applications using HTTP routes also depend on `laravel-rust =0.1.0`. Keep their own framework feature selection; Cargo unifies it with this package's dependency. Keep `Cargo.lock` under version control.
+
+The library name remains `spatie_feed`. No service provider or install command is required. Register each feed on the application's router; there are no package migrations, database models, jobs or event listeners to install. Views and stylesheets remain application-owned.
+
+For custom templates, enable the framework's `minijinja` feature or register another native view engine. See [customization](customization.md).

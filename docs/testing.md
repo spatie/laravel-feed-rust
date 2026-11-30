@@ -1,6 +1,6 @@
 ---
 title: Testing
-weight: 6
+weight: 7
 ---
 
 Run these checks from the package directory:
@@ -36,3 +36,5 @@ cargo audit
 CI runs stable checks on Linux, macOS and Windows, and the MSRV and audit checks on Linux. An audit requires access to the RustSec advisory database.
 
 Rendering tests parse XML with an independent parser and JSON with `serde_json`, checking IDs, offsets, full HTML, escaped attributes, enclosure metadata and ordering. HTTP tests build the real framework application, bind an ephemeral loopback socket, and request all three blog routes plus RSS and JSON. Additional requests check fresh loaders, error propagation, HEAD, 404 and unsupported methods. Tests use synthetic posts and never access production or a database.
+
+Customization tests use `#[laravel::test(app = create)]` and the native HTTP test client. They cover environment-backed typed config, prefixed routes, application model conversion, native MiniJinja templates, custom response media types, missing-view failures and discovery markup in a native view. No queue or event fakes are needed because this package dispatches neither jobs nor events.
