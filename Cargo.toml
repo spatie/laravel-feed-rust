@@ -1,5 +1,5 @@
 [package]
-name = "spatie-feed"
+name = "spatie-laravel-feed"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
@@ -11,7 +11,10 @@ repository = "https://github.com/spatie/laravel-feed-rust"
 readme = "README.md"
 keywords = ["spatie"]
 categories = ["web-programming", "encoding"]
-include = ["/src/", "/tests/*.rs", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
+include = ["/src/", "/tests/", "/build.rs", "/docs/", "/README.md", "/LICENSE.md", "/CHANGELOG.md", "/CONTRIBUTING.md", "/SECURITY.md", "/Cargo.lock"]
+
+[lib]
+name = "spatie_feed"
 
 [dependencies]
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false }
@@ -21,6 +24,7 @@ url = "2"
 
 [dev-dependencies]
 axum = "0.8"
+laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["minijinja"] }
 reqwest = { version = "0.13", default-features = false }
 roxmltree = "0.21"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync"] }

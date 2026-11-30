@@ -72,4 +72,8 @@ let link = feed.discovery_link()?;
 # }
 ```
 
-Insert the returned link into the page's head as already-escaped markup. No stylesheet URL or vendor asset is inserted into feed XML automatically.
+Insert the returned link into the page's head as already-escaped markup, using the native view's `with_html` method. Use `discovery_links([&atom, &rss, &json])` for several feeds. Links are produced in the supplied order without loading entries.
+
+`feed.discovery_type` overrides a link's media type. `feed.content_type` overrides the response's complete Content-Type header, including its charset. Both default to `None`, which selects the format's media type. Discovery attributes are escaped, including a custom type's quotes. The native response rejects invalid header values instead of sending them.
+
+Set `feed.stylesheet = Some("/feed.xsl".into())` to emit an XML stylesheet processing instruction in Atom or RSS. The URL resolves against `home_page_url`. JSON output ignores this option. The application must serve the stylesheet; no vendor asset is inserted or published automatically.

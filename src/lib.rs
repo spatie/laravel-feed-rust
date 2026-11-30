@@ -1,13 +1,14 @@
 #![doc = include_str!("../README.md")]
 
 mod render;
-
-use std::future::Future;
+mod routing;
+mod views;
 
 use laravel::http::Response;
-use laravel::routing::{Route, Router};
 use laravel::time::ZonedDateTime;
 use url::Url;
+
+pub use routing::register_feed;
 
 /// A rendering or feed URL error. Invalid XML characters are rejected, never silently removed.
 #[derive(Debug, thiserror::Error)]
@@ -27,6 +28,9 @@ pub enum Error {
     /// An empty Atom feed needs an explicit feed-level update timestamp.
     #[error("an empty Atom feed requires a caller-supplied feed.updated timestamp")]
     MissingUpdated,
+    /// The application's custom view could not be rendered.
+    #[error("could not render feed view: {0}")]
+    View(laravel::Error),
 }
 
 /// Supported syndication formats.
@@ -128,6 +132,19 @@ impl FeedItem {
     }
 }
 
+/// Converts an application-owned model into a feed entry without constraining its storage.
+/// Implement this on a model or on a reference to one when it must remain available.
+pub trait Feedable {
+    /// Convert this value into a fully populated entry.
+    fn into_feed_item(self) -> FeedItem;
+}
+
+impl Feedable for FeedItem {
+    fn into_feed_item(self) -> FeedItem {
+        self
+    }
+}
+
 /// Feed metadata and entries. Entries are never sorted, truncated, or deduplicated.
 #[derive(Clone, Debug)]
 pub struct Feed {
@@ -149,6 +166,14 @@ pub struct Feed {
     pub items: Vec<FeedItem>,
     /// Update timestamp for an empty Atom feed. Nonempty feeds use their latest entry instead.
     pub updated: Option<ZonedDateTime>,
+    /// Optional native view name. Its template engine is selected by the application.
+    pub view: Option<String>,
+    /// Response content type override, including any desired charset.
+    pub content_type: Option<String>,
+    /// Discovery link media type override.
+    pub discovery_type: Option<String>,
+    /// Optional XML stylesheet URL. The application serves the stylesheet itself.
+    pub stylesheet: Option<String>,
 }
 
 impl Feed {
@@ -171,6 +196,10 @@ impl Feed {
             format: Format::Atom,
             items: Vec::new(),
             updated: None,
+            view: None,
+            content_type: None,
+            discovery_type: None,
+            stylesheet: None,
         })
     }
 
@@ -181,15 +210,29 @@ impl Feed {
         self
     }
 
+    /// Replace entries with application models, retaining their order and duplicates.
+    #[must_use]
+    pub fn feedables<T: Feedable>(mut self, items: impl IntoIterator<Item = T>) -> Self {
+        self.items = items.into_iter().map(Feedable::into_feed_item).collect();
+        self
+    }
+
     /// Render the selected format. Empty feeds have no invented update timestamp.
     ///
     /// # Errors
     /// Returns an error for invalid URLs or characters that XML 1.0 cannot represent.
     /// Empty Atom feeds return [`Error::MissingUpdated`] unless `updated` is supplied.
+    /// Custom views propagate native view errors.
+    ///
+    /// # Panics
+    /// Custom views require an active framework application scope.
     pub fn render(&self) -> Result<String, Error> {
         check_web_url(&self.url)?;
         check_web_url(&self.home_page_url)?;
-        render::render(self)
+        match &self.view {
+            Some(name) => views::render(self, name),
+            None => render::render(self),
+        }
     }
 
     /// Build a real framework response with the selected format's content type.
@@ -197,7 +240,12 @@ impl Feed {
     /// # Errors
     /// Returns the same errors as [`Self::render`].
     pub fn to_response(&self) -> Result<Response, Error> {
-        Ok(Response::new(self.render()?).with_header("content-type", self.format.content_type()))
+        Ok(Response::new(self.render()?).with_header(
+            "content-type",
+            self.content_type
+                .as_deref()
+                .unwrap_or(self.format.content_type()),
+        ))
     }
 
     /// Render an HTML discovery link with escaped title and URL attributes.
@@ -207,7 +255,11 @@ impl Feed {
     pub fn discovery_link(&self) -> Result<String, Error> {
         Ok(format!(
             "<link rel=\"alternate\" type=\"{}\" href=\"{}\" title=\"{}\">",
-            self.format.discovery_type(),
+            render::escape(
+                self.discovery_type
+                    .as_deref()
+                    .unwrap_or(self.format.discovery_type())
+            )?,
             render::escape(self.url.as_str())?,
             render::escape(&self.title)?,
         ))
@@ -221,28 +273,17 @@ impl Feed {
     }
 }
 
-/// Register GET and HEAD on the real framework router. The async loader runs per request;
-/// query filtering, ordering, limits, and HTML preparation belong to the application.
-/// Loader errors propagate unchanged; rendering errors become HTTP 500 errors.
-pub fn register_feed<'a, F, Fut>(
-    router: &'a mut Router,
-    path: &str,
-    feed: Feed,
-    loader: F,
-) -> &'a mut Route
-where
-    F: Fn() -> Fut + Clone + Send + Sync + 'static,
-    Fut: Future<Output = laravel::Result<Vec<FeedItem>>> + Send + 'static,
-{
-    router.get(path, move || {
-        let feed = feed.clone();
-        let items = loader();
-        async move {
-            feed.items(items.await?)
-                .to_response()
-                .map_err(|error| laravel::Error::new(500, error))
-        }
-    })
+/// Render discovery links for several feeds in their supplied order, without loading entries.
+/// Insert the result with native [`laravel::view::View::with_html`].
+///
+/// # Errors
+/// Returns an error for unrepresentable XML/HTML attribute characters.
+pub fn discovery_links<'a>(feeds: impl IntoIterator<Item = &'a Feed>) -> Result<String, Error> {
+    feeds
+        .into_iter()
+        .map(Feed::discovery_link)
+        .collect::<Result<Vec<_>, _>>()
+        .map(|links| links.join("\n"))
 }
 
 fn check_web_url(url: &Url) -> Result<(), Error> {

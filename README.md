@@ -5,7 +5,14 @@
 
 Build Atom 1.0, RSS 2.0 and JSON Feed 1.1 documents, or serve them through framework routes with an async item loader. IDs, timestamps, entry order and full HTML content stay under the application's control.
 
-This package is private and has `publish = false`. Do not publish it or disclose its framework integration without approval.
+Including:
+
+- Application-owned models through `Feedable`.
+- Native route groups, typed configuration and per-request loaders.
+- Custom framework views and response/discovery media types per feed.
+- Discovery links for several feeds and optional XML stylesheets.
+
+This package is not published to crates.io and has `publish = false`. Install it from Git.
 
 ## Support us
 
@@ -15,11 +22,11 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99 or newer and `laravel-rust =0.1.0`. Use a path dependency from a neighboring application:
+Requires Rust 1.99 or newer and `laravel-rust =0.1.0`. Add the Git dependency:
 
 ```toml
 [dependencies]
-spatie-feed = { path = "../laravel-feed-rust" }
+spatie-laravel-feed = { git = "https://github.com/spatie/laravel-feed-rust" }
 ```
 
 ## Usage
@@ -47,7 +54,7 @@ let xml = feed.items([item]).render()?;
 # }
 ```
 
-See the [usage guide](docs/usage.md) for formats, URLs, escaping and errors, and [HTTP integration](docs/http.md) for executable route registration.
+See the [usage guide](docs/usage.md) for formats, URLs, escaping and errors, [HTTP integration](docs/http.md) for executable route registration, and [customization](docs/customization.md) for models, typed configuration and views.
 
 ## Testing
 

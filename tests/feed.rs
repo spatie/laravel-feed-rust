@@ -266,4 +266,41 @@ fn discovery_links_escape_attributes_and_use_format_specific_media_types() {
             )
         );
     }
+    feed.discovery_type = Some("application/custom+xml; title=\"alternate\"".into());
+    assert!(
+        feed.discovery_link()
+            .unwrap()
+            .contains("type=\"application/custom+xml; title=&quot;alternate&quot;\"")
+    );
+    feed.discovery_type = Some("invalid\0type".into());
+    assert!(matches!(
+        feed.discovery_link(),
+        Err(Error::InvalidXmlCharacter(0))
+    ));
+}
+
+#[test]
+fn stylesheets_are_opt_in_xml_processing_instructions_not_json_fields() {
+    let mut feed = feed();
+    assert!(!feed.render().unwrap().contains("xml-stylesheet"));
+    feed.stylesheet = Some("/feed.xsl?theme=light&title=\"News\"".into());
+    for format in [Format::Atom, Format::Rss] {
+        feed.format = format;
+        let output = feed.render().unwrap();
+        let xml = Document::parse(&output).unwrap();
+        let stylesheet = xml.root().children().find_map(|node| node.pi()).unwrap();
+        assert_eq!(stylesheet.target, "xml-stylesheet");
+        assert_eq!(
+            stylesheet.value,
+            Some(
+                "href=\"https://freek.dev/feed.xsl?theme=light&amp;title=%22News%22\" type=\"text/xsl\""
+            )
+        );
+    }
+    feed.format = Format::Json;
+    let json: serde_json::Value = serde_json::from_str(&feed.render().unwrap()).unwrap();
+    assert!(json.get("stylesheet").is_none());
+    feed.format = Format::Atom;
+    feed.stylesheet = Some("https://example.com/\0invalid.xsl".into());
+    assert!(matches!(feed.render(), Err(Error::InvalidXmlCharacter(0))));
 }
