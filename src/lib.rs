@@ -24,6 +24,9 @@ pub enum Error {
     /// A timestamp cannot be represented in the selected format.
     #[error("invalid feed timestamp: {0}")]
     Timestamp(#[from] laravel::time::Error),
+    /// An empty Atom feed needs an explicit feed-level update timestamp.
+    #[error("an empty Atom feed requires a caller-supplied feed.updated timestamp")]
+    MissingUpdated,
 }
 
 /// Supported syndication formats.
@@ -144,6 +147,8 @@ pub struct Feed {
     pub format: Format,
     /// Entries in output order.
     pub items: Vec<FeedItem>,
+    /// Update timestamp for an empty Atom feed. Nonempty feeds use their latest entry instead.
+    pub updated: Option<ZonedDateTime>,
 }
 
 impl Feed {
@@ -165,6 +170,7 @@ impl Feed {
             image: None,
             format: Format::Atom,
             items: Vec::new(),
+            updated: None,
         })
     }
 
@@ -179,6 +185,7 @@ impl Feed {
     ///
     /// # Errors
     /// Returns an error for invalid URLs or characters that XML 1.0 cannot represent.
+    /// Empty Atom feeds return [`Error::MissingUpdated`] unless `updated` is supplied.
     pub fn render(&self) -> Result<String, Error> {
         check_web_url(&self.url)?;
         check_web_url(&self.home_page_url)?;

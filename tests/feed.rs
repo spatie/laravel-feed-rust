@@ -108,7 +108,9 @@ fn latest_feed_timestamp_compares_instants_without_reordering_entries() {
     let mut second = item();
     second.id = "urn:post:second".into();
     second.updated = "2026-11-29T23:00:00+00:00[UTC]".parse().unwrap();
-    let output = feed().items([first, second]).render().unwrap();
+    let mut feed = feed().items([first, second]);
+    feed.updated = Some("2030-01-01T00:00:00+00:00[UTC]".parse().unwrap());
+    let output = feed.render().unwrap();
     let document = Document::parse(&output).unwrap();
     let root = document.root_element();
     assert_eq!(text(root, "updated"), "2026-11-29T23:00:00+00:00");
@@ -177,18 +179,37 @@ fn json_feed_escapes_all_values_and_retains_html_without_html_entity_encoding() 
 }
 
 #[test]
-fn empty_feeds_are_parseable_without_a_fabricated_timestamp() {
+fn empty_atom_requires_an_explicit_updated_timestamp_while_other_formats_do_not() {
     let mut feed = feed().items([]);
-    for format in [Format::Atom, Format::Rss] {
-        feed.format = format;
-        let output = feed.render().unwrap();
-        let document = Document::parse(&output).unwrap();
-        assert!(
-            !document
-                .descendants()
-                .any(|node| node.has_tag_name("updated") || node.has_tag_name("pubDate"))
+    assert!(matches!(feed.render(), Err(Error::MissingUpdated)));
+    assert!(matches!(feed.to_response(), Err(Error::MissingUpdated)));
+    feed.updated = Some("2025-04-03T02:01:09+02:00[+02:00]".parse().unwrap());
+    let output = feed.render().unwrap();
+    let document = Document::parse(&output).unwrap();
+    let root = document.root_element();
+    assert!(root.has_tag_name(("http://www.w3.org/2005/Atom", "feed")));
+    for required in ["id", "title", "updated"] {
+        assert_eq!(
+            root.children()
+                .filter(|node| node.has_tag_name(("http://www.w3.org/2005/Atom", required)))
+                .count(),
+            1
         );
     }
+    assert_eq!(text(root, "id"), "https://freek.dev/feed");
+    assert_eq!(text(root, "title"), "Blog & \"news\"");
+    assert_eq!(text(root, "updated"), "2025-04-03T02:01:09+02:00");
+    assert!(!root.children().any(|node| node.has_tag_name("entry")));
+
+    feed.updated = None;
+    feed.format = Format::Rss;
+    let output = feed.render().unwrap();
+    let document = Document::parse(&output).unwrap();
+    assert!(
+        !document
+            .descendants()
+            .any(|node| node.has_tag_name("pubDate"))
+    );
     feed.format = Format::Json;
     let output: serde_json::Value = serde_json::from_str(&feed.render().unwrap()).unwrap();
     assert_eq!(output["items"], serde_json::json!([]));

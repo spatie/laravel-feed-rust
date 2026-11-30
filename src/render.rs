@@ -1,7 +1,7 @@
-use laravel::time::fmt::rfc2822;
+use laravel::time::{ZonedDateTime, fmt::rfc2822};
 use serde_json::{Value, json};
 
-use crate::{Error, Feed, FeedItem, Format};
+use crate::{Error, Feed, Format};
 
 pub(crate) fn escape(value: &str) -> Result<String, Error> {
     let mut output = String::with_capacity(value.len());
@@ -29,8 +29,8 @@ fn element(output: &mut String, name: &str, value: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn timestamp(item: &FeedItem) -> String {
-    item.updated.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
+fn timestamp(updated: &ZonedDateTime) -> String {
+    updated.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()
 }
 
 pub(crate) fn render(feed: &Feed) -> Result<String, Error> {
@@ -42,6 +42,13 @@ pub(crate) fn render(feed: &Feed) -> Result<String, Error> {
 }
 
 fn atom(feed: &Feed) -> Result<String, Error> {
+    let updated = feed
+        .items
+        .iter()
+        .max_by_key(|item| item.updated.timestamp())
+        .map(|item| &item.updated)
+        .or(feed.updated.as_ref())
+        .ok_or(Error::MissingUpdated)?;
     let mut output = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"{}\">\n",
         escape(&feed.language)?
@@ -56,13 +63,7 @@ fn atom(feed: &Feed) -> Result<String, Error> {
     if let Some(image) = &feed.image {
         element(&mut output, "logo", &feed.resolve(image)?)?;
     }
-    if let Some(latest) = feed
-        .items
-        .iter()
-        .max_by_key(|item| item.updated.timestamp())
-    {
-        element(&mut output, "updated", &timestamp(latest))?;
-    }
+    element(&mut output, "updated", &timestamp(updated))?;
     for item in &feed.items {
         output.push_str("<entry>\n");
         element(&mut output, "title", &item.title)?;
@@ -90,7 +91,7 @@ fn atom(feed: &Feed) -> Result<String, Error> {
         for category in &item.categories {
             output.push_str(&format!("<category term=\"{}\"/>\n", escape(category)?));
         }
-        element(&mut output, "updated", &timestamp(item))?;
+        element(&mut output, "updated", &timestamp(&item.updated))?;
         output.push_str("</entry>\n");
     }
     output.push_str("</feed>\n");
@@ -170,7 +171,7 @@ fn json_feed(feed: &Feed) -> Result<String, Error> {
         let mut entry = json!({
             "id": feed.resolve(&item.id)?, "title": item.title,
             "url": feed.resolve(&item.link)?, "content_html": item.summary,
-            "date_published": timestamp(item), "date_modified": timestamp(item),
+            "date_published": timestamp(&item.updated), "date_modified": timestamp(&item.updated),
             "authors": [author], "tags": item.categories,
         });
         if let Some(image) = &item.image {

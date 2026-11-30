@@ -51,7 +51,7 @@ Entries retain the exact order, count and duplicates supplied by the caller. The
 
 Entry timestamps use `laravel::time::ZonedDateTime`, the framework's native date type. String inputs need a zone annotation such as `[Europe/Brussels]`, `[UTC]` or `[+01:00]`. Only the offset is emitted in feeds; zone annotations are not part of RFC 3339 output.
 
-Empty feeds render with no update/publication element because no entry date exists. Consumers requiring Atom's mandatory feed-level `updated` should serve at least one entry. No clock-based timestamp is invented.
+An empty Atom feed requires an explicit `feed.updated = Some(updated)` using a caller-owned `ZonedDateTime`, such as the collection's last publication/removal timestamp. Without it, `render()` and `to_response()` return `Error::MissingUpdated`; registered HTTP routes return 500 rather than a successful invalid feed. No clock-based or fabricated blog timestamp is supplied. Nonempty Atom feeds always derive `updated` from their latest entry, even when `feed.updated` is set. Empty RSS and JSON feeds do not require this field.
 
 ## Escaping and errors
 
