@@ -3,11 +3,11 @@ name = "spatie-laravel-feed"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
-publish = false
 authors = ["Freek Van der Herten <freek@spatie.be>"]
 description = "Generate Atom, RSS and JSON feeds"
 license = "MIT"
 repository = "https://github.com/spatie/laravel-feed-rust"
+documentation = "https://docs.rs/spatie-laravel-feed"
 readme = "README.md"
 keywords = ["spatie"]
 categories = ["web-programming", "encoding"]
@@ -27,7 +27,7 @@ axum = "0.8"
 laravel = { package = "laravel-rust", version = "=0.1.0", default-features = false, features = ["minijinja"] }
 reqwest = { version = "0.13", default-features = false }
 roxmltree = "0.21"
-spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust", rev = "f5a00d0986f79b9270a9269739f67baa942b23e1" }
+spatie-laravel-package-tools = "0.1.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync"] }
 
 [lints.rust]
