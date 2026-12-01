@@ -88,7 +88,7 @@ let feed_url = route!(show)?;
 
 ```rust
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
-use laravel::{Application, config::Env};
+use laravel::Application;
 use spatie_feed::{Feed, FeedItem, Format, register_feed};
 use spatie_package_tools::Package;
 
@@ -96,7 +96,8 @@ let defaults = Feed::new("News", "https://example.com/syndication/news")?
     .format(Format::Rss)
     .language("en-US");
 let app = Application::configure()
-    # .replace_env(Env::from_iter([("APP_KEY", "01234567890123456789012345678901"), ("APP_ENV", "testing"), ("SESSION_DRIVER", "memory"), ("FEED_TITLE", "Editorial news")]))
+    # .for_testing(env!("CARGO_MANIFEST_DIR"))
+    # .with_env("FEED_TITLE", "Editorial news")
     .with_config(|config, env| {
         if let Some(title) = env.get::<String>("FEED_TITLE") {
             let mut feed = config.section::<Feed>().clone();

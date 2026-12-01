@@ -4,6 +4,10 @@ All notable changes to `spatie-laravel-feed` will be documented in this file.
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-01
+
+- Preserve isolated framework defaults in HTTP tests and executable guides with `for_testing` and additive environment overrides.
+
 ## 0.1.1 - 2026-12-01
 
 - Document and test application-owned named feed handlers with native `route!` URL generation.
