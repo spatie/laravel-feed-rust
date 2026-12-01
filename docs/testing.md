@@ -3,6 +3,8 @@ title: Testing
 weight: 7
 ---
 
+Create integration applications with `Application::configure().for_testing(env!("CARGO_MANIFEST_DIR"))`. It supplies isolated test defaults, including an application key and in-memory sessions and cache. Add scenario settings with `with_env` or `with_envs`, not `replace_env`, which discards those defaults.
+
 - Run these checks from the package directory. Clippy includes the `pedantic` lint group:
 
 ```sh

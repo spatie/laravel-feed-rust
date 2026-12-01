@@ -2,7 +2,7 @@
 //! Adapted from `FeedTest` and `ResolveFeedItemsTest` in spatie/laravel-feed at
 //! 6862606950b3bab428a1ff92bcb1b78eef5aab4a, using typed loaders instead of resolver strings.
 
-use laravel::{Application, config::Env, testing::MakesHttpRequests};
+use laravel::{Application, testing::MakesHttpRequests};
 use roxmltree::Document;
 use spatie_feed::{
     Enclosure, Error, Feed, FeedItem, Feedable, Format, discovery_links, register_feed,
@@ -161,12 +161,8 @@ fn borrowed_models_replace_entries_without_sorting_or_deduplicating() {
 
 fn create() -> Application {
     Application::configure()
-        .replace_env(Env::from_iter([
-            ("APP_KEY", "01234567890123456789012345678901"),
-            ("APP_ENV", "testing"),
-            ("SESSION_DRIVER", "memory"),
-            ("FEED_TITLE", "Configured & custom"),
-        ]))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("FEED_TITLE", "Configured & custom")])
         .with_config(|config, env| {
             let mut feed = config.section::<Feed>().clone();
             if let Some(title) = env.get::<String>("FEED_TITLE") {

@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, RwLock};
 
-use laravel::{Application, config::Env, testing::MakesHttpRequests};
+use laravel::{Application, testing::MakesHttpRequests};
 use roxmltree::Document;
 use spatie_feed::{Feed, FeedItem, Format, register_feed};
 
@@ -19,13 +19,8 @@ fn item(id: u64) -> FeedItem {
 
 fn app(items: Arc<RwLock<Vec<FeedItem>>>) -> Application {
     Application::configure()
-        .replace_env(Env::from_iter([
-            ("APP_KEY", "01234567890123456789012345678901"),
-            ("APP_URL", "http://127.0.0.1"),
-            ("APP_ENV", "testing"),
-            ("APP_DEBUG", "false"),
-            ("SESSION_DRIVER", "memory"),
-        ]))
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("APP_URL", "http://127.0.0.1"), ("APP_DEBUG", "false")])
         .with_routing(move |routing, _| {
             routing.web(move |router| {
                 for (path, title, description, format, selected) in [

@@ -10,7 +10,7 @@ This self-contained example creates an application and sends a request through i
 
 ```rust
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
-use laravel::{Application, config::Env, testing::MakesHttpRequests};
+use laravel::{Application, testing::MakesHttpRequests};
 use spatie_feed::{Feed, FeedItem, register_feed};
 
 async fn posts() -> laravel::Result<Vec<FeedItem>> {
@@ -26,11 +26,7 @@ let feed = Feed::new("My blog", "https://example.com/feed")?
 
 let app = Application::configure()
     // This example uses an isolated test environment. Real applications use their own config.
-    .replace_env(Env::from_iter([
-        ("APP_KEY", "01234567890123456789012345678901"),
-        ("APP_ENV", "testing"),
-        ("SESSION_DRIVER", "memory"),
-    ]))
+    .for_testing(env!("CARGO_MANIFEST_DIR"))
     .with_routing(move |routing, _| {
         routing.web(move |router| {
             register_feed(router, "/feed", feed, posts);
