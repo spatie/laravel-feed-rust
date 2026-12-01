@@ -6,7 +6,7 @@ use spatie_feed::{Enclosure, Error, Feed, FeedItem, Format};
 const HTML: &str = "<p>Rust & PHP ]]> 🦀</p>\r\n<a href='https://example.com/?x=1&utm_source=freek.dev&utm_medium=feed'>Read more</a>";
 
 fn item() -> FeedItem {
-    let mut item = FeedItem::new(
+    FeedItem::new(
         42,
         "Rust & <PHP> \"quoted\" ]]> Zoë",
         "2026-11-29T23:15:07+01:00[+01:00]".parse().unwrap(),
@@ -14,21 +14,21 @@ fn item() -> FeedItem {
         HTML,
         "Freek Van der Herten",
     )
-    .author_email("freek@spatie.be");
-    item.categories = vec!["PHP & Rust".into(), "\"XML\" <tags>".into()];
-    item.enclosure = Some(Enclosure {
+    .author_email("freek@spatie.be")
+    .categories(["PHP & Rust", "\"XML\" <tags>"])
+    .enclosure(Enclosure {
         url: "/episode.mp3?a=1&b=2".into(),
         mime_type: "audio/mpeg".into(),
         length: 789,
-    });
-    item.image = Some("/image.png".into());
-    item
+    })
+    .image("/image.png")
 }
 
 fn feed() -> Feed {
-    let mut feed = Feed::new("Blog & \"news\"", "https://freek.dev/feed").unwrap();
-    feed.language = "en-US".into();
-    feed.description = "All <blogposts> & links".into();
+    let mut feed = Feed::new("Blog & \"news\"", "https://freek.dev/feed")
+        .unwrap()
+        .language("en-US")
+        .description("All <blogposts> & links");
     feed.image = Some("/logo.png?a=1&b=2".into());
     feed.items([item()])
 }
@@ -180,7 +180,7 @@ fn json_feed_escapes_all_values_and_retains_html_without_html_entity_encoding() 
 
 #[test]
 fn empty_atom_requires_an_explicit_updated_timestamp_while_other_formats_do_not() {
-    let mut feed = feed().items([]);
+    let mut feed = feed().items(Vec::<FeedItem>::new());
     assert!(matches!(feed.render(), Err(Error::MissingUpdated)));
     assert!(matches!(feed.to_response(), Err(Error::MissingUpdated)));
     feed.updated = Some("2025-04-03T02:01:09+02:00[+02:00]".parse().unwrap());

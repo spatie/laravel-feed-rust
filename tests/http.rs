@@ -86,6 +86,10 @@ fn app(items: Arc<RwLock<Vec<FeedItem>>>) -> Application {
 }
 
 #[laravel::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "keep loopback setup, response assertions and graceful shutdown in one scenario"
+)]
 async fn three_blog_feeds_serve_their_metadata_entries_and_full_html_over_http() {
     let app = app(Arc::new(RwLock::new(vec![item(3), item(2), item(1)])));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
