@@ -4,6 +4,14 @@ All notable changes to `spatie-laravel-feed` will be documented in this file.
 
 ## Unreleased
 
+## 0.1.1 - 2026-12-01
+
+- Document and test application-owned named feed handlers with native `route!` URL generation.
+- Show native head discovery for Atom, RSS and JSON feeds, including spatie.be examples. Keep standalone HTML discovery helpers unchanged.
+- Use the registry package-tools dependency in the configuration guide.
+
+## 0.1.0
+
 - Consolidate entry and model conversion in `Feed::items`; replace calls to `feedables` with `items`. Empty collections now need an explicit item type.
 - Add fluent feed description, language and format setters, and entry categories, enclosure and image setters.
 - Split public types by topic, share timestamp selection, borrow absolute URLs and avoid intermediate XML formatting allocations.
