@@ -9,6 +9,81 @@ use spatie_feed::{
 };
 use spatie_package_tools::Package;
 
+/// Application-owned feed route used to check named URL generation.
+///
+/// # Errors
+/// Returns feed construction, timestamp or rendering errors.
+pub async fn show() -> laravel::Result<laravel::http::Response> {
+    Ok(Feed::new("Spatie news", "https://spatie.be/feed")?
+        .items([FeedItem::new(
+            "news",
+            "News",
+            "2026-01-02T03:04:05+01:00[Europe/Brussels]".parse()?,
+            "https://spatie.be/blog/news",
+            "<p>News</p>",
+            "Spatie",
+        )])
+        .to_response()?)
+}
+
+#[laravel::test]
+async fn application_owned_handler_has_a_route_identity_and_native_head_discovery() {
+    use laravel::{
+        head::{Feed as HeadFeed, Head, Link},
+        prelude::route,
+    };
+    let app = Application::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_config(|config, _| {
+            config.app.url = "https://spatie.be".into();
+        })
+        .with_views(|views, _| {
+            views.namespace("test", laravel::embed!("tests/views"));
+        })
+        .with_head(|head, _| {
+            head.defaults(
+                Head::new()
+                    .feed(HeadFeed::atom("https://spatie.be/feed").title("Spatie & news"))
+                    .feed(HeadFeed::rss("https://spatie.be/feed.rss").title("Spatie RSS"))
+                    .link(
+                        Link::new("alternate", "https://spatie.be/feed.json")
+                            .attr("type", Format::Json.discovery_type())
+                            .attr("title", "Spatie JSON"),
+                    ),
+            );
+        })
+        .with_routing(|routing, _| {
+            routing.web(|router| {
+                router.get("/feed", show);
+                router.view("/", "test::head");
+            });
+        })
+        .create();
+    app.scope(async || {
+        assert_eq!(route!(show).unwrap(), "https://spatie.be/feed");
+        app.get("/feed")
+            .await
+            .assert_ok()
+            .assert_see("https://spatie.be/blog/news");
+        let response = app.get("/").await;
+        response
+            .assert_ok()
+            .assert_head()
+            .link("alternate", "https://spatie.be/feed");
+        let body = response.text();
+        for (url, mime) in [
+            ("/feed", "application/atom+xml"),
+            ("/feed.rss", "application/rss+xml"),
+            ("/feed.json", "application/feed+json"),
+        ] {
+            assert!(body.contains(&format!("href=\"https://spatie.be{url}\"")));
+            assert!(body.contains(&format!("type=\"{mime}\"")));
+        }
+        assert!(body.contains("Spatie &amp; news"));
+    })
+    .await;
+}
+
 struct Article {
     slug: &'static str,
     author: &'static str,

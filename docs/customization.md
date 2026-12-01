@@ -41,11 +41,50 @@ let feed = Feed::new("Articles", "https://example.com/feed")?.items(articles);
 - Conversion is synchronous. Keep fallible or asynchronous work in the loader, where errors retain their framework status.
 - Capture query arguments in the loader closure. Use an ordinary native handler when it needs request extractors.
 
+## Register a named application handler
+
+Use a public application-owned handler when links should resolve through `route!`. Keep queries and entry conversion in your application; `register_feed` remains convenient for explicit URLs and captured loaders.
+
+```rust
+use laravel::{Application, http::Response, prelude::route};
+use spatie_feed::{Feed, FeedItem};
+
+pub async fn show() -> laravel::Result<Response> {
+    // Load published articles here and convert them with Feedable.
+    let items = vec![FeedItem::new(
+        "release", "Package news",
+        "2026-01-02T03:04:05+01:00[Europe/Brussels]".parse()?,
+        "https://spatie.be/blog/release", "<p>Our latest release.</p>", "Spatie",
+    )];
+    Ok(Feed::new("Spatie news", "https://spatie.be/feed")?
+        .items(items)
+        .to_response()?)
+}
+
+# fn main() -> laravel::Result<()> {
+let app = Application::configure()
+    # .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_config(|config, _| { config.app.url = "https://spatie.be".into(); })
+    .with_routing(|routing, _| {
+        routing.web(|router| { router.get("/feed", show); });
+    })
+    .create();
+# tokio::runtime::Builder::new_current_thread().enable_all().build()?.block_on(app.scope(async || {
+let feed_url = route!(show)?;
+# assert_eq!(feed_url, "https://spatie.be/feed");
+# use laravel::testing::MakesHttpRequests;
+# app.get("/feed").await.assert_ok().assert_see("https://spatie.be/blog/release");
+# Ok::<(), laravel::Error>(())
+# }))?;
+# Ok(())
+# }
+```
+
 ## Use typed configuration
 
 - Store `Feed` directly as a native config section. For several feeds, define an application-owned section containing them.
 - Group defaults and routes with `spatie_package_tools::Package`. Application configuration overrides package defaults before routes register.
-- Add `spatie-laravel-package-tools = { git = "https://github.com/spatie/laravel-package-tools-rust" }` to your dependencies for this example:
+- Add `spatie-laravel-package-tools = "0.1.0"` to your dependencies for this example:
 
 ```rust
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -120,6 +159,33 @@ For example, an application-specific XML template can use normal template escapi
 
 ## Include discovery links in views
 
+- Prefer native head metadata for layouts shared by views and Inertia. RSS and Atom use Laravel's typed helpers; JSON Feed and custom media types use `Link`:
+
+```rust
+use laravel::{Application, head::{Feed as HeadFeed, Head, Link}};
+use spatie_feed::{Feed, Format};
+# fn main() -> Result<(), spatie_feed::Error> {
+let rss = Feed::new("Spatie news", "https://spatie.be/feed")?.format(Format::Rss);
+let json = Feed::new("Spatie JSON", "https://spatie.be/feed.json")?.format(Format::Json);
+
+let app = Application::configure()
+    # .for_testing(env!("CARGO_MANIFEST_DIR"))
+    .with_head(move |head, _| {
+        head.defaults(Head::new()
+            .feed(HeadFeed::rss(rss.url.as_str()).title(&rss.title))
+            .link(Link::new("alternate", json.url.as_str())
+                .attr("type", json.discovery_type.as_deref()
+                    .unwrap_or(json.format.discovery_type()))
+                .attr("title", &json.title)));
+    })
+    .create();
+# let _ = app;
+# Ok(())
+# }
+```
+
+- Render `{{ head() }}` in a native view's `<head>`, or `{{ inertia_head }}` in an Inertia root view. For a custom RSS/Atom discovery type, use `Link` in the same way as JSON Feed.
+- For standalone markup, keep using the raw HTML helpers:
 - Call `discovery_links([&atom, &rss, &json])?` and pass the result to a native view with `.with_html("feed_links", laravel::view::Html::raw(links))`.
 - Insert `{{ feed_links }}` inside a MiniJinja layout's head. `with_html` marks the escaped markup as trusted; ordinary string data would escape the tags again.
 - See [usage](usage.md) for media type overrides and XML stylesheets.
