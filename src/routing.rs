@@ -24,7 +24,7 @@ where
         let feed = feed.clone();
         let items = loader();
         async move {
-            feed.feedables(items.await?)
+            feed.items(items.await?)
                 .to_response()
                 .map_err(|error| laravel::Error::new(500, error))
         }

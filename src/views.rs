@@ -11,12 +11,7 @@ pub(crate) fn render(feed: &Feed, name: &str) -> Result<String, Error> {
             _ => Ok(timestamp(updated)),
         }
     };
-    let updated = feed
-        .items
-        .iter()
-        .max_by_key(|item| item.updated.timestamp())
-        .map(|item| &item.updated)
-        .or(feed.updated.as_ref());
+    let updated = feed.latest_item_updated().or(feed.updated.as_ref());
     if feed.format == Format::Atom && updated.is_none() {
         return Err(Error::MissingUpdated);
     }
@@ -44,12 +39,11 @@ pub(crate) fn render(feed: &Feed, name: &str) -> Result<String, Error> {
             }))
         })
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(view(
-        name,
-        data! { meta, items, stylesheet => feed.stylesheet.clone() },
+    Ok(
+        view(name, data! { meta, items, stylesheet => &feed.stylesheet })
+            .render()
+            .map_err(Error::View)?
+            .as_str()
+            .to_owned(),
     )
-    .render()
-    .map_err(Error::View)?
-    .as_str()
-    .to_owned())
 }

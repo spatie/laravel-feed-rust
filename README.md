@@ -5,8 +5,6 @@
 
 Build Atom 1.0, RSS 2.0 and JSON Feed 1.1 documents, or serve them through framework routes with an async item loader. IDs, timestamps, entry order and full HTML content stay under the application's control.
 
-Including:
-
 - Application-owned models through `Feedable`.
 - Native route groups, typed configuration and per-request loaders.
 - Custom framework views and response/discovery media types per feed.
@@ -22,7 +20,8 @@ We highly appreciate you sending us a postcard from your hometown, mentioning wh
 
 ## Installation
 
-Requires Rust 1.99 or newer and `laravel-rust =0.1.0`. Add the Git dependency:
+- Requires Rust 1.99 or newer and `laravel-rust =0.1.0`.
+- Add the Git dependency. The Rust import name is `spatie_feed`:
 
 ```toml
 [dependencies]
@@ -44,17 +43,20 @@ let item = FeedItem::new(
     "Freek Van der Herten",
 ).author_email("freek@spatie.be");
 
-let mut feed = Feed::new("My blog", "https://example.com/feed")?;
-feed.language = "en-US".into();
-feed.description = "All posts on my blog".into();
-let xml = feed.items([item]).render()?;
+let xml = Feed::new("My blog", "https://example.com/feed")?
+    .language("en-US")
+    .description("All posts on my blog")
+    .items([item])
+    .render()?;
 # assert!(xml.contains("<id>https://example.com/42</id>"));
 # assert!(xml.contains("&lt;p&gt;The complete post"));
 # Ok(())
 # }
 ```
 
-See the [usage guide](docs/usage.md) for formats, URLs, escaping and errors, [HTTP integration](docs/http.md) for executable route registration, and [customization](docs/customization.md) for models, typed configuration and views.
+- [Usage](docs/usage.md): formats, URLs, escaping and errors.
+- [HTTP integration](docs/http.md): route registration and loaders.
+- [Customization](docs/customization.md): models, package-tools setup and native views.
 
 ## Testing
 

@@ -3,7 +3,8 @@ title: HTTP integration
 weight: 5
 ---
 
-Register feeds on the framework's `Router`, in the application's existing web middleware group. The loader runs once per GET or HEAD request and can query a database or service asynchronously. It returns `laravel::Result<Vec<T>>`, where `T` is a `FeedItem` or an application model implementing `Feedable`.
+- Register feeds on the native `Router` in the application's web middleware group.
+- The async loader runs once per GET or HEAD request. It returns `laravel::Result<Vec<T>>`, where `T` implements `Feedable`.
 
 This self-contained example creates an application and sends a request through its real router and middleware:
 
@@ -19,9 +20,9 @@ async fn posts() -> laravel::Result<Vec<FeedItem>> {
     ).author_email("freek@spatie.be")])
 }
 
-let mut feed = Feed::new("My blog", "https://example.com/feed")?;
-feed.description = "All posts".into();
-feed.language = "en-US".into();
+let feed = Feed::new("My blog", "https://example.com/feed")?
+    .description("All posts")
+    .language("en-US");
 
 let app = Application::configure()
     // This example uses an isolated test environment. Real applications use their own config.
@@ -47,18 +48,16 @@ app.get("/feed").await
 # }
 ```
 
-Repeat registration for each feed using its own metadata, self URL and loader. A loader can capture a clonable repository or use the framework's current request context. Query errors retain their framework status; rendering errors become HTTP 500 responses, not empty successful feeds. The helper returns `&mut Route` for ordinary middleware configuration.
-
-Use the native `router.prefix("/syndication").group(|router| { ... })` to register several feeds below a shared prefix. Set each feed's absolute self URL to the full public URL, including that prefix. The package does not maintain a separate route registry.
-
-An error-only loader needs an explicit item type, such as `Err::<Vec<FeedItem>, _>(error)`, so Rust can infer which feedable type it returns.
-
-For handlers that need extractors, register a normal async handler on `router.get` and return `feed.items(entries).to_response().map_err(|error| laravel::Error::new(500, error))`. Do not create another router or convert a feed into a JSON response wrapper.
+- Repeat registration for each feed with its own metadata, self URL and loader.
+- Capture a clonable repository in a loader, or use the native request context.
+- Loader errors retain their framework status. Rendering errors become HTTP 500 responses, not empty successful feeds.
+- `register_feed` returns `&mut Route` for native middleware configuration.
+- Use `router.prefix("/syndication").group(|router| { ... })` for a shared prefix. Each feed's absolute self URL must include the prefix.
+- Error-only loaders need an explicit item type, such as `Err::<Vec<FeedItem>, _>(error)`.
+- For request extractors, use a normal async handler on `router.get` and return `feed.items(entries).to_response().map_err(|error| laravel::Error::new(500, error))`.
 
 ## Publication feeds
 
-The application owns the query. For the blog feeds, select `published = true`, exclude archived posts, order by publication date descending and ID descending for ties, and limit to 20. Add the `php` tag filter for the PHP feed and `original_content = true` for originals. Feed rendering does not apply these filters.
-
-Use the numeric post ID as entry ID, the post's canonical URL as link, and publication date as timestamp. Pass the prepared full HTML with tracking parameters, tweet markup and conditional read-more link already included. Keep those application-specific transformations outside the feed serializer.
-
-Register the all-posts, PHP and originals loaders at `/feed`, `/feed/php` and `/feed/originals`. Use the corresponding absolute URL for each feed's self ID. Add response caching in the application's middleware when needed; the package does not cache or share loaded entries between requests.
+- Select published posts, apply your filters, choose ordering and limit results in the loader. Rendering does not query or filter entries.
+- Use a stable entry ID, canonical link and publication timestamp. Supply full rendered HTML with any application-specific transformations already applied.
+- Add response caching in application middleware when needed. The package does not cache or share loaded entries between requests.

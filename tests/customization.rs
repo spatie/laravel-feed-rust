@@ -1,5 +1,5 @@
 //! Application-owned models, configuration, routes, templates, and discovery.
-//! Adapted from FeedTest and ResolveFeedItemsTest in spatie/laravel-feed at
+//! Adapted from `FeedTest` and `ResolveFeedItemsTest` in spatie/laravel-feed at
 //! 6862606950b3bab428a1ff92bcb1b78eef5aab4a, using typed loaders instead of resolver strings.
 
 use laravel::{Application, config::Env, testing::MakesHttpRequests};
@@ -7,6 +7,7 @@ use roxmltree::Document;
 use spatie_feed::{
     Enclosure, Error, Feed, FeedItem, Feedable, Format, discovery_links, register_feed,
 };
+use spatie_package_tools::Package;
 
 struct Article {
     slug: &'static str,
@@ -14,6 +15,12 @@ struct Article {
 }
 
 impl Feedable for Article {
+    fn into_feed_item(self) -> FeedItem {
+        (&self).into_feed_item()
+    }
+}
+
+impl Feedable for &Article {
     fn into_feed_item(self) -> FeedItem {
         let mut item = FeedItem::new(
             self.slug,
@@ -37,6 +44,46 @@ impl Feedable for Article {
     }
 }
 
+#[test]
+fn borrowed_models_replace_entries_without_sorting_or_deduplicating() {
+    let first = Article {
+        slug: "first",
+        author: "One",
+    };
+    let second = Article {
+        slug: "second",
+        author: "Two",
+    };
+    let feed = Feed::new("Articles", "https://example.com/feed")
+        .unwrap()
+        .items([&second])
+        .items([&first, &second, &first]);
+    let output = feed.render().unwrap();
+    let xml = Document::parse(&output).unwrap();
+    let ids: Vec<_> = xml
+        .root_element()
+        .children()
+        .filter(|node| node.has_tag_name("entry"))
+        .map(|entry| {
+            entry
+                .children()
+                .find(|node| node.has_tag_name("id"))
+                .unwrap()
+                .text()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            "https://example.com/first",
+            "https://example.com/second",
+            "https://example.com/first",
+        ]
+    );
+    assert_eq!(first.slug, "first");
+}
+
 fn create() -> Application {
     Application::configure()
         .replace_env(Env::from_iter([
@@ -46,63 +93,75 @@ fn create() -> Application {
             ("FEED_TITLE", "Configured & custom"),
         ]))
         .with_config(|config, env| {
-            let mut feed = Feed::new(
-                env.get::<String>("FEED_TITLE")
-                    .unwrap_or_else(|| "Posts".into()),
-                "https://example.com/syndication/articles",
-            )
-            .unwrap();
+            let mut feed = config.section::<Feed>().clone();
+            if let Some(title) = env.get::<String>("FEED_TITLE") {
+                feed.title = title;
+            }
             feed.home_page_url = "https://example.com/blog/".parse().unwrap();
             feed.description = "Configured description".into();
-            feed.language = "nl-BE".into();
             feed.image = Some("logo.png".into());
             config.set(feed);
         })
         .with_views(|views, _| {
             views.namespace("test", laravel::embed!("tests/views"));
         })
-        .with_routing(|routing, config| {
-            let feed = config.section::<Feed>().clone();
-            routing.web(move |router| {
-                router.prefix("/syndication").group(|router| {
-                    register_feed(router, "/articles", feed.clone(), || async {
-                        Ok(vec![Article {
-                            slug: "custom-model",
-                            author: "Application author",
-                        }])
-                    });
-                    let mut custom = feed.clone();
-                    custom.view = Some("test::custom".into());
-                    custom.format = Format::Rss;
-                    custom.content_type = Some("application/custom+xml;charset=UTF-8".into());
-                    register_feed(router, "/custom", custom, || async {
-                        Ok(vec![Article {
-                            slug: "custom-view",
-                            author: "Template author",
-                        }])
-                    });
-                    let mut missing = feed.clone();
-                    missing.view = Some("test::missing".into());
-                    register_feed(router, "/missing-view", missing, || async {
-                        Ok(vec![Article {
-                            slug: "missing",
-                            author: "Author",
-                        }])
-                    });
-                });
-                router.get("/links", move || {
-                    let mut rss = Feed::new("RSS", "https://example.com/syndication/rss").unwrap();
-                    rss.format = Format::Rss;
-                    let mut json =
-                        Feed::new("JSON", "https://example.com/syndication/json").unwrap();
-                    json.format = Format::Json;
-                    let links = discovery_links([&feed, &rss, &json]).unwrap();
-                    async move {
-                        laravel::view::view("test::links", ())
-                            .with_html("feed_links", laravel::view::Html::raw(links))
-                    }
-                });
-            });
+        .with_providers(|providers| {
+            providers.add(
+                Package::new("feed")
+                    .config_defaults(
+                        Feed::new("Default title", "https://example.com/syndication/articles")
+                            .unwrap()
+                            .description("Package description")
+                            .language("nl-BE"),
+                    )
+                    .routes(|routing, config| {
+                        let feed = config.section::<Feed>().clone();
+                        routing.web(move |router| {
+                            router.prefix("/syndication").group(|router| {
+                                register_feed(router, "/articles", feed.clone(), || async {
+                                    Ok(vec![Article {
+                                        slug: "custom-model",
+                                        author: "Application author",
+                                    }])
+                                });
+                                let mut custom = feed.clone();
+                                custom.view = Some("test::custom".into());
+                                custom.format = Format::Rss;
+                                custom.content_type =
+                                    Some("application/custom+xml;charset=UTF-8".into());
+                                register_feed(router, "/custom", custom, || async {
+                                    Ok(vec![Article {
+                                        slug: "custom-view",
+                                        author: "Template author",
+                                    }])
+                                });
+                                let mut missing = feed.clone();
+                                missing.view = Some("test::missing".into());
+                                register_feed(router, "/missing-view", missing, || async {
+                                    Ok(vec![Article {
+                                        slug: "missing",
+                                        author: "Author",
+                                    }])
+                                });
+                            });
+                            router.get("/links", move || {
+                                let mut rss =
+                                    Feed::new("RSS", "https://example.com/syndication/rss")
+                                        .unwrap();
+                                rss.format = Format::Rss;
+                                let mut json =
+                                    Feed::new("JSON", "https://example.com/syndication/json")
+                                        .unwrap();
+                                json.format = Format::Json;
+                                let links = discovery_links([&feed, &rss, &json]).unwrap();
+                                async move {
+                                    laravel::view::view("test::links", ())
+                                        .with_html("feed_links", laravel::view::Html::raw(links))
+                                }
+                            });
+                        });
+                    }),
+            );
         })
         .create()
 }
@@ -124,6 +183,11 @@ async fn configured_prefixed_route_converts_the_application_model(app: Applicati
     };
     assert_eq!(text("title"), "Configured & custom");
     assert_eq!(text("subtitle"), "Configured description");
+    assert_eq!(
+        xml.root_element()
+            .attribute(("http://www.w3.org/XML/1998/namespace", "lang")),
+        Some("nl-BE"),
+    );
     assert_eq!(text("logo"), "https://example.com/blog/logo.png");
     assert_eq!(text("name"), "Application author");
     assert!(
@@ -174,7 +238,7 @@ async fn custom_native_view_receives_resolved_metadata_and_items(app: Applicatio
 
 #[laravel::test(app = create)]
 async fn missing_custom_view_is_a_native_error_and_http_failure(app: Application) {
-    let mut feed = app.config().section::<Feed>().clone().feedables([Article {
+    let mut feed = app.config().section::<Feed>().clone().items([Article {
         slug: "missing",
         author: "Author",
     }]);
