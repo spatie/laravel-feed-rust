@@ -155,6 +155,157 @@ fn rss_includes_stable_ids_html_categories_and_attachments() {
     assert_eq!(enclosure.attribute("length"), Some("789"));
 }
 
+const XML_TEXT: &str = "before ]]> middle ]]> &gt; & <tag> \"quoted\" 'apostrophe'\r\n\t Zoë 🦀";
+
+fn feed_with_xml_text() -> Feed {
+    let mut feed = Feed::new(XML_TEXT, "https://freek.dev/feed?first=1&second=2")
+        .unwrap()
+        .description(XML_TEXT)
+        .language(XML_TEXT)
+        .items([FeedItem {
+            id: "urn:post:]]>&literal=&gt;".into(),
+            title: XML_TEXT.into(),
+            link: "https://freek.dev/post?first=3&second=4".into(),
+            summary: XML_TEXT.into(),
+            author_name: XML_TEXT.into(),
+            author_email: Some(XML_TEXT.into()),
+            categories: vec![XML_TEXT.into(), "second ]]> &gt;".into()],
+            enclosure: Some(Enclosure {
+                url: "https://freek.dev/audio.mp3?first=5&second=6".into(),
+                mime_type: XML_TEXT.into(),
+                length: 789,
+            }),
+            ..item()
+        }]);
+    feed.image = Some("https://freek.dev/logo.png?width=100&height=200".into());
+    feed
+}
+
+#[test]
+fn atom_round_trips_cdata_terminators_and_entities_in_all_user_text_fields() {
+    let output = feed_with_xml_text().render().unwrap();
+    let document = Document::parse(&output).unwrap();
+    let root = document.root_element();
+    assert_eq!(text(root, "title"), XML_TEXT);
+    assert_eq!(text(root, "subtitle"), XML_TEXT);
+    assert_eq!(text(root, "id"), "https://freek.dev/feed?first=1&second=2");
+    assert_eq!(
+        text(root, "logo"),
+        "https://freek.dev/logo.png?width=100&height=200"
+    );
+    assert_eq!(
+        root.attribute(("http://www.w3.org/XML/1998/namespace", "lang")),
+        Some(XML_TEXT)
+    );
+    let self_link = root
+        .children()
+        .find(|node| node.attribute("rel") == Some("self"))
+        .unwrap();
+    assert_eq!(
+        self_link.attribute("href"),
+        Some("https://freek.dev/feed?first=1&second=2")
+    );
+    let entry = root
+        .children()
+        .find(|node| node.has_tag_name("entry"))
+        .unwrap();
+    assert_eq!(text(entry, "title"), XML_TEXT);
+    assert_eq!(text(entry, "summary"), XML_TEXT);
+    assert_eq!(text(entry, "id"), "urn:post:]]>&literal=&gt;");
+    let author = entry
+        .children()
+        .find(|node| node.has_tag_name("author"))
+        .unwrap();
+    assert_eq!(text(author, "name"), XML_TEXT);
+    assert_eq!(text(author, "email"), XML_TEXT);
+    let alternate = entry
+        .children()
+        .find(|node| node.attribute("rel") == Some("alternate"))
+        .unwrap();
+    assert_eq!(
+        alternate.attribute("href"),
+        Some("https://freek.dev/post?first=3&second=4")
+    );
+    let enclosure = entry
+        .children()
+        .find(|node| node.attribute("rel") == Some("enclosure"))
+        .unwrap();
+    assert_eq!(enclosure.attribute("type"), Some(XML_TEXT));
+    assert_eq!(
+        enclosure.attribute("href"),
+        Some("https://freek.dev/audio.mp3?first=5&second=6")
+    );
+    let categories: Vec<_> = entry
+        .children()
+        .filter(|node| node.has_tag_name("category"))
+        .map(|node| node.attribute("term").unwrap())
+        .collect();
+    assert_eq!(categories, [XML_TEXT, "second ]]> &gt;"]);
+}
+
+#[test]
+fn rss_round_trips_cdata_terminators_and_entities_in_all_user_text_fields() {
+    let output = feed_with_xml_text().format(Format::Rss).render().unwrap();
+    let document = Document::parse(&output).unwrap();
+    let channel = document.root_element().first_element_child().unwrap();
+    assert_eq!(text(channel, "title"), XML_TEXT);
+    assert_eq!(text(channel, "description"), XML_TEXT);
+    assert_eq!(text(channel, "language"), XML_TEXT);
+    let self_link = channel
+        .children()
+        .find(|node| node.attribute("rel") == Some("self"))
+        .unwrap();
+    assert_eq!(
+        self_link.attribute("href"),
+        Some("https://freek.dev/feed?first=1&second=2")
+    );
+    let link = channel
+        .children()
+        .find(|node| node.has_tag_name("link") && node.tag_name().namespace().is_none())
+        .unwrap();
+    assert_eq!(link.text(), Some("https://freek.dev/feed?first=1&second=2"));
+    let image = channel
+        .children()
+        .find(|node| node.has_tag_name("image"))
+        .unwrap();
+    assert_eq!(
+        text(image, "url"),
+        "https://freek.dev/logo.png?width=100&height=200"
+    );
+    assert_eq!(text(image, "title"), XML_TEXT);
+    assert_eq!(
+        text(image, "link"),
+        "https://freek.dev/feed?first=1&second=2"
+    );
+    let entry = channel
+        .children()
+        .find(|node| node.has_tag_name("item"))
+        .unwrap();
+    assert_eq!(text(entry, "title"), XML_TEXT);
+    assert_eq!(text(entry, "description"), XML_TEXT);
+    assert_eq!(text(entry, "guid"), "urn:post:]]>&literal=&gt;");
+    assert_eq!(text(entry, "author"), format!("{XML_TEXT} <{XML_TEXT}>"));
+    assert_eq!(
+        text(entry, "link"),
+        "https://freek.dev/post?first=3&second=4"
+    );
+    let categories: Vec<_> = entry
+        .children()
+        .filter(|node| node.has_tag_name("category"))
+        .map(|node| node.text().unwrap())
+        .collect();
+    assert_eq!(categories, [XML_TEXT, "second ]]> &gt;"]);
+    let enclosure = entry
+        .children()
+        .find(|node| node.has_tag_name("enclosure"))
+        .unwrap();
+    assert_eq!(enclosure.attribute("type"), Some(XML_TEXT));
+    assert_eq!(
+        enclosure.attribute("url"),
+        Some("https://freek.dev/audio.mp3?first=5&second=6")
+    );
+}
+
 #[test]
 fn json_feed_escapes_all_values_and_retains_html_without_html_entity_encoding() {
     let mut feed = feed();
