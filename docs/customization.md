@@ -84,7 +84,7 @@ let feed_url = route!(show)?;
 
 - Store `Feed` directly as a native config section. For several feeds, define an application-owned section containing them.
 - Group defaults and routes with `spatie_package_tools::Package`. Application configuration overrides package defaults before routes register.
-- Add `spatie-laravel-package-tools = "0.1.0"` to your dependencies for this example:
+- Add `spatie-laravel-package-tools = ">=0.1.10, <1.0"` to your dependencies for this example. Use `Feed` as the provider identity marker; providers for unrelated feeds should use distinct application-owned marker types.
 
 ```rust
 # fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -106,7 +106,7 @@ let app = Application::configure()
         }
     })
     .with_providers(move |providers| {
-        providers.add(Package::new("news-feed")
+        providers.add(Package::<Feed>::new("news-feed")
             .config_defaults(defaults)
             .routes(|routing, config| {
                 let feed = config.section::<Feed>().clone();

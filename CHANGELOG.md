@@ -2,6 +2,12 @@
 
 All notable changes to `spatie-laravel-feed` will be documented in this file.
 
+## 0.1.5 - Unreleased
+
+- Require Laravel Rust >=0.3.0, <1.0 and Package Tools >=0.1.10, <1.0 for the configuration example and tests. Keep the runtime's existing Laravel Rust requirement; Package Tools remains a development dependency.
+- Use `Package::<Feed>::new(...)` in the guide and tests so nested package providers have distinct identities. There is still no package-owned service provider or public provider return type to change.
+- Test Laravel Rust 0.3, 0.4 and latest without older Package Tools pins.
+
 ## 0.1.4 - 2026-12-07
 
 - Require serde_json 1.0.157 or later to address RUSTSEC-2026-0649 and RUSTSEC-2026-0650.
