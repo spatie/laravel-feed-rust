@@ -178,7 +178,7 @@ fn create() -> Application {
         })
         .with_providers(|providers| {
             providers.add(
-                Package::new("feed")
+                Package::<Feed>::new("feed")
                     .config_defaults(
                         Feed::new("Default title", "https://example.com/syndication/articles")
                             .unwrap()
